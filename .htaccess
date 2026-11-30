@@ -93,6 +93,9 @@ RewriteRule ^api/leads/?$ api.php?act=leads [L,QSA]
 # --- Админ-панель ---
 RewriteRule ^admin/?$ admin.html [L]
 
+# --- Блог: /blog и /blog/ -> blog/index.html (DirectorySlash Off) ---
+RewriteRule ^blog/?$ blog/index.html [L]
+
 # --- Красивые адреса без .html: /projects -> projects.html,
 #     /projects/<id> -> projects/<id>.html ---
 RewriteCond %{REQUEST_FILENAME} !-f
