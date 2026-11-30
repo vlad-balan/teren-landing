@@ -97,6 +97,88 @@ function normalize_phone(string $input): ?string {
     return strlen($d) === 11 ? $d : null;
 }
 
+/* ---------- amoCRM (опционально): заявки улетают в сделки ----------
+   Рядом с api.php создайте amo-config.php:
+     <?php return ['subdomain' => 'поддомен_аккаунта', 'token' => 'ДОЛГОЖИВУЩИЙ_ТОКЕН'];
+   Файл в .gitignore; без него отправка в CRM отключена. */
+$AMO_CFG  = is_file(__DIR__ . '/amo-config.php') ? (require __DIR__ . '/amo-config.php') : null;
+$AMO_SUB  = is_array($AMO_CFG) ? preg_replace('~^https?://|\.amocrm\.ru.*$~', '', trim((string)($AMO_CFG['subdomain'] ?? ''))) : '';
+$AMO_TOKEN = is_array($AMO_CFG) ? trim((string)($AMO_CFG['token'] ?? '')) : '';
+
+function amo_api(string $path, array $opts = []) {
+    global $AMO_SUB, $AMO_TOKEN;
+    $ch = curl_init("https://{$AMO_SUB}.amocrm.ru{$path}");
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 10,
+        CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $AMO_TOKEN, 'Content-Type: application/json'],
+        CURLOPT_CUSTOMREQUEST  => $opts['method'] ?? 'GET',
+        CURLOPT_POSTFIELDS     => $opts['body'] ?? null,
+    ]);
+    $raw  = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $err  = curl_error($ch);
+    curl_close($ch);
+    if ($raw === false) { throw new RuntimeException("amo curl: {$err}"); }
+    $json = json_decode((string)$raw, true);
+    if ($code < 200 || $code >= 300) {
+        $detail = isset($json['validation-errors'])
+            ? mb_substr(json_encode($json['validation-errors'], JSON_UNESCAPED_UNICODE), 0, 300)
+            : mb_substr((string)$raw, 0, 200);
+        throw new RuntimeException("amo {$code} {$path}: {$detail}");
+    }
+    return $json;
+}
+
+/* Контакт линкуем по телефону (существующий) или создаём нового; сделка —
+   complex-запросом одним вызовом; детали заявки — примечанием к сделке */
+function amo_push(int $leadId, array $m): void {
+    global $AMO_SUB, $AMO_TOKEN;
+    if ($AMO_SUB === '' || $AMO_TOKEN === '') { return; }
+    try {
+        $newContact = [
+            'name' => $m['name'] ?: 'Клиент с сайта',
+            'custom_fields_values' => [['field_code' => 'PHONE', 'values' => [['value' => $m['phone']]]]],
+        ];
+        $contact = $newContact;
+        try {
+            $found = amo_api('/api/v4/contacts?query=' . rawurlencode($m['phone']) . '&limit=1');
+            if (is_array($found) && isset($found[0]['id'])) { $contact = ['id' => $found[0]['id']]; }
+        } catch (Throwable $e) { /* поиск не удался — создаём нового */ }
+
+        $created = amo_api('/api/v4/leads/complex', [
+            'method' => 'POST',
+            'body'   => json_encode([[
+                'name'       => 'Заявка с сайта: ' . ($m['subject'] ?: $m['form']),
+                'request_id' => "site-{$leadId}",
+                '_embedded'  => ['contacts' => [$contact]],
+            ]], JSON_UNESCAPED_UNICODE),
+        ]);
+        $amoLeadId = (is_array($created) && isset($created[0]['id'])) ? (int)$created[0]['id'] : 0;
+
+        if ($amoLeadId) {
+            $lines = array_filter([
+                'Заявка с сайта derevo-777.ru',
+                'Форма: ' . $m['form'] . ($m['subject'] ? " ({$m['subject']})" : ''),
+                'Телефон: ' . $m['phone'],
+                $m['name'] ? "Имя: {$m['name']}" : null,
+                $m['comment'] ? "Комментарий: {$m['comment']}" : null,
+                $m['quiz'] ? "Квиз: {$m['quiz']}" : null,
+                $m['attachment'] ? "Вложение: {$m['attachment']} (файл в нашей админке, заявка #{$leadId})" : null,
+                "Локальная заявка: /admin #{$leadId}",
+            ]);
+            amo_api("/api/v4/leads/{$amoLeadId}/notes", [
+                'method' => 'POST',
+                'body'   => json_encode([['note_type' => 'common', 'text' => implode("
+", $lines)]], JSON_UNESCAPED_UNICODE),
+            ]);
+        }
+        error_log("[amo] сделка #{$amoLeadId} создана по локальной заявке #{$leadId}");
+    } catch (Throwable $e) {
+        error_log("[amo] заявка #{$leadId} не отправлена: " . $e->getMessage());
+    }
+}
+
 /* Тело запроса: JSON или обычная форма */
 function body(): array {
     $ct = $_SERVER['CONTENT_TYPE'] ?? '';
@@ -204,6 +286,17 @@ if ($act === 'leads' && $method === 'POST') {
         isset($b['comment']) ? mb_substr((string)$b['comment'], 0, 2000) : null,
         $quiz,
         $saved, $savedName, $meta,
+    ]);
+
+    /* amoCRM: создаём сделку и контакт; ответ формы ждёт не дольше таймаута amo_api */
+    amo_push((int)$lead['id'], [
+        'phone'      => $phone,
+        'name'       => $newName,
+        'form'       => mb_substr((string)($b['form'] ?? 'unknown'), 0, 50),
+        'subject'    => isset($b['subject']) ? mb_substr((string)$b['subject'], 0, 300) : null,
+        'comment'    => isset($b['comment']) ? mb_substr((string)$b['comment'], 0, 2000) : null,
+        'quiz'       => $quiz,
+        'attachment' => $savedName,
     ]);
 
     json_out(['ok' => true, 'merged' => $merged], $merged ? 200 : 201);

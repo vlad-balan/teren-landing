@@ -18,3 +18,4 @@ server/node_modules/
 
 # Ярлыки Windows
 *.lnk
+amo-config.php

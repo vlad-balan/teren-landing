@@ -24,6 +24,12 @@ const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'data', 'leads.db');
 
+/* amoCRM (опционально): поддомен аккаунта и долгоживущий токен интеграции.
+   Без пары значений в .env отправка в CRM отключена. */
+const AMO_SUBDOMAIN = (process.env.AMO_SUBDOMAIN || '')
+  .replace(/^https?:\/\//, '').replace(/\.amocrm\.ru.*$/, '').trim();
+const AMO_TOKEN = (process.env.AMO_TOKEN || '').trim();
+
 /* Статусы CRM: порядок массива = порядок колонок в админке.
    Добавить/переименовать/убрать статус — править только здесь. */
 const STATUS_META = [
@@ -116,6 +122,73 @@ export function normalizePhone(input) {
   if (d.startsWith('8')) d = '7' + d.slice(1);
   if (d && !d.startsWith('7')) d = '7' + d;
   return d.length === 11 ? d : null;
+}
+
+/* ---------- amoCRM: заявки улетают в сделки ---------- */
+async function amoApi(pathname, options = {}) {
+  const res = await fetch(`https://${AMO_SUBDOMAIN}.amocrm.ru${pathname}`, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${AMO_TOKEN}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+  const body = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) {
+    const detail = body && body['validation-errors']
+      ? JSON.stringify(body['validation-errors']).slice(0, 300)
+      : JSON.stringify(body)?.slice(0, 200);
+    throw new Error(`amo ${res.status} ${pathname}: ${detail}`);
+  }
+  return body;
+}
+
+/* Контакт линкуем по телефону (существующий) или создаём нового; сделка —
+   через complex-запрос одним вызовом; детали заявки — примечанием к сделке */
+async function pushAmoCRM(leadId, m) {
+  if (!AMO_SUBDOMAIN || !AMO_TOKEN) return;
+  try {
+    const newContact = {
+      name: m.name || 'Клиент с сайта',
+      custom_fields_values: [{ field_code: 'PHONE', values: [{ value: m.phone }] }],
+    };
+    let contact = newContact;
+    try {
+      const found = await amoApi(`/api/v4/contacts?query=${encodeURIComponent(m.phone)}&limit=1`);
+      if (Array.isArray(found) && found[0]) contact = { id: found[0].id };
+    } catch { /* поиск не удался — создаём нового */ }
+
+    const created = await amoApi('/api/v4/leads/complex', {
+      method: 'POST',
+      body: JSON.stringify([{
+        name: `Заявка с сайта: ${m.subject || m.form}`,
+        request_id: `site-${leadId}`,
+        _embedded: { contacts: [contact] },
+      }]),
+    });
+    const amoLeadId = Array.isArray(created) && created[0] ? created[0].id : null;
+
+    if (amoLeadId) {
+      const lines = [
+        'Заявка с сайта derevo-777.ru',
+        `Форма: ${m.form}${m.subject ? ` (${m.subject})` : ''}`,
+        `Телефон: ${m.phone}`,
+        m.name ? `Имя: ${m.name}` : null,
+        m.comment ? `Комментарий: ${m.comment}` : null,
+        m.quiz ? `Квиз: ${m.quiz}` : null,
+        m.attachment ? `Вложение: ${m.attachment} (файл в нашей админке, заявка #${leadId})` : null,
+        `Локальная заявка: /admin #${leadId}`,
+      ].filter(Boolean);
+      await amoApi(`/api/v4/leads/${amoLeadId}/notes`, {
+        method: 'POST',
+        body: JSON.stringify([{ note_type: 'common', text: lines.join('\n') }]),
+      });
+    }
+    console.log(`[amo] сделка #${amoLeadId} создана по локальной заявке #${leadId}`);
+  } catch (e) {
+    console.error(`[amo] заявка #${leadId} не отправлена: ${e.message}`);
+  }
 }
 
 /* ---------- Загрузка вложений (эскизы) ---------- */
@@ -295,6 +368,17 @@ app.post('/api/leads', (req, res) => {
       req.file ? path.basename(req.file.originalname).slice(0, 200) : null,
       meta
     );
+
+    /* amoCRM: создаём сделку и контакт; ответ формы не ждёт CRM */
+    pushAmoCRM(lead.id, {
+      phone,
+      name: b.name ? String(b.name).slice(0, 200) : null,
+      form: String(b.form || 'unknown').slice(0, 50),
+      subject: b.subject ? String(b.subject).slice(0, 300) : null,
+      comment: b.comment ? String(b.comment).slice(0, 2000) : null,
+      quiz: b.quiz ? JSON.stringify(b.quiz).slice(0, 2000) : (b.answers ? String(b.answers).slice(0, 2000) : null),
+      attachment: req.file ? path.basename(req.file.originalname).slice(0, 200) : null,
+    });
 
     res.status(merged ? 200 : 201).json({ ok: true, merged });
   });
