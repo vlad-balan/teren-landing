@@ -66,11 +66,13 @@ for p in pages:
         if target == '' :
             # ссылка на корень
             target = 'index.html'
-        # существование файла: .html, без расширения (clean URL), / -> index.html
+        # существование файла: .html, без расширения (clean URL),
+        # папка -> папка/index.html (разделы вида /blog)
         exists = False
         candidates = [target]
         if not target.endswith('.html'):
             candidates.append(target + '.html')
+            candidates.append(target + '/index.html')
         if target.endswith('/'):
             candidates.append(target + 'index.html')
         for c in candidates:
@@ -107,6 +109,8 @@ while queue:
         norm = t
         if not norm.endswith('.html') and os.path.isfile(os.path.join(ROOT, norm + '.html')):
             norm += '.html'
+        if not norm.endswith('.html') and os.path.isfile(os.path.join(ROOT, norm, 'index.html')):
+            norm = norm.rstrip('/') + '/index.html'
         if norm in pages and norm not in depth:
             depth[norm] = depth[cur] + 1
             queue.append(norm)
