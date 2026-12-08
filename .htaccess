@@ -67,7 +67,7 @@ RewriteCond %{DOCUMENT_ROOT}/%1\.html -f
 RewriteRule ^ - [R=404,L]
 
 # --- favicon.ico нет в корне (только svg) — отдаём svg, чтобы не плодить 404 в консоли ---
-RewriteRule ^favicon\.ico$ assets/img/favicon.svg [L]
+RewriteRule ^favicon\.ico$ assets/img/favicon-64.png [L]
 
 # --- 301: адреса с .html -> красивые, всегда по https (страница доступна по одному адресу) ---
 RewriteCond %{THE_REQUEST} \s/([^\s?]*)\.html[\s?]
