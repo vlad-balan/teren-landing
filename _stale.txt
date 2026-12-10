@@ -1,2 +1,0 @@
-blog/index.html
-blog/zimnee-stroitelstvo.html
