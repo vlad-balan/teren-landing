@@ -92,6 +92,11 @@ const PAGES = {
     lead: 'Каждая баня построена по полному рабочему проекту: документация, смета и фиксированный срок в договоре.',
     ids: BANI,
   },
+  'fundamenty.html': {
+    eyebrow: 'Примеры проектов', title: 'Проекты на наших фундаментах',
+    lead: 'Дома и бани каталога — с типом фундамента, выбранным по геологии участка, и ценой строительства под ключ.',
+    ids: ['stupino', 'pribrejniy', 'dom-keramoblok', 'banya-7x7', 'tarychevo', 'vait-village'],
+  },
   'mangalnye-zony.html': {
     eyebrow: 'Готовые проекты', title: 'Барбекю-комплексы с документацией',
     lead: 'Девять реализованных комплексов — от угловой беседки до павильона летней кухни с панорамной топкой.',
@@ -147,12 +152,12 @@ for (const [file, cfg] of Object.entries(FUND_PAGES)) {
     ids: cfg.ids,
   }) : '';
   const cross = `
-<!-- ===================== ДРУГИЕ ВИДЫ ФУНДАМЕНТА (автогенерация) ===================== -->
+<!-- ===================== ДРУГИЕ ВИДЫ ФУНДАМЕНТА И ХАБ (автогенерация) ===================== -->
 <section class="section tech-projects">
   <div class="container">
     <h2 class="section__title" style="font-size: clamp(22px, 3vw, 30px);">Другие виды фундаментов и технологии строительства</h2>
     <p style="margin: 12px 0 18px; line-height: 1.9;">
-      ${cfg.cross.map(([href, text]) => `<a class="pd-crosslinks-link" href="${href}" style="color: var(--pine, #2f5d50); font-weight: 600; border-bottom: 1px solid rgba(47,93,80,.35); text-decoration: none; margin-right: 22px;">${text}</a>`).join('')}
+      ${[[`/fundamenty`, `Все виды фундаментов: сравнение`]].concat(cfg.cross).map(([href, text]) => `<a class="pd-crosslinks-link" href="${href}" style="color: var(--pine, #2f5d50); font-weight: 600; border-bottom: 1px solid rgba(47,93,80,.35); text-decoration: none; margin-right: 22px;">${text}</a>`).join('')}
       <a class="pd-crosslinks-link" href="karkas" style="color: var(--pine, #2f5d50); font-weight: 600; border-bottom: 1px solid rgba(47,93,80,.35); text-decoration: none; margin-right: 22px;">Каркасная технология</a>
       <a class="pd-crosslinks-link" href="projects" style="color: var(--pine, #2f5d50); font-weight: 600; border-bottom: 1px solid rgba(47,93,80,.35); text-decoration: none;">Все проекты</a>
     </p>
