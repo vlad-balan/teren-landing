@@ -24,3 +24,5 @@ deploy/*.zip
 _host_*
 _live_*
 _stale*
+_*.html
+_*.txt
