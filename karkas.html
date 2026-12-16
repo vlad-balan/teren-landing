@@ -50,7 +50,7 @@
   <meta property="article:modified_time" content="2026-11-22T10:00:00+03:00">
   <link rel="icon" type="image/png" href="assets/img/favicon-64.png">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="assets/css/style.css?v=39">
+  <link rel="stylesheet" href="assets/css/style.css?v=41">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -255,7 +255,18 @@
 <!-- Мобильное меню: вне шапки (fixed от окна) -->
 <nav class="nav" id="nav" aria-label="Основная навигация">
   <ul class="nav__list">
-    <li><a href="/#projects">Проекты</a></li>
+    <li class="nav__drop">
+  <div class="nav__drop-row">
+    <a href="/#projects">Проекты</a>
+    <button class="nav__drop-btn" type="button" aria-expanded="false" aria-label="Подменю: дома, бани, мангальные зоны, беседки"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+  </div>
+  <ul class="nav__drop-list">
+    <li><a href="/doma">Дома</a></li>
+    <li><a href="/bani">Бани</a></li>
+    <li><a href="/mangalnye-zony">Мангальные зоны</a></li>
+    <li><a href="/besedki">Беседки</a></li>
+  </ul>
+</li>
     <li><a href="/#finish">Интерьер</a></li>
     <li><a href="/#tech">Технологии</a></li>
     <li><a href="/#stages">Этапы</a></li>
@@ -560,7 +571,7 @@
           <li><a href="projects">Все проекты</a></li>
           <li><a href="/doma">Дома</a></li>
           <li><a href="/bani">Бани</a></li>
-          <li><a href="/#projects">Беседки</a></li>
+          <li><a href="/besedki">Беседки</a></li>
           <li><a href="/mangalnye-zony">Мангальные зоны</a></li>
           <li><a href="/#projects">Навесы и гаражи</a></li>
           <li><a href="/fundamenty">Фундаменты</a></li>
@@ -585,7 +596,7 @@
   </div>
 </footer>
 
-<script src="assets/js/main.js?v=10"></script>
+<script src="assets/js/main.js?v=11"></script>
 
 
 <!-- Yandex.Metrika counter -->

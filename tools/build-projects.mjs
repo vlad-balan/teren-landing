@@ -323,7 +323,7 @@ document.addEventListener('click', function (e) {
 }
 
 /* ---------- статические страницы (технологии и пр.) ---------- */
-const STATIC_PAGES = ['keramoblok.html', 'gazoblok.html', 'brus.html', 'kombinirovannye-doma.html', 'karkas.html', 'fundament-plita.html', 'fundament-lenta.html', 'fundament-svai.html', 'mangalnye-zony.html', 'blog/zimnee-stroitelstvo.html'];
+const STATIC_PAGES = ['keramoblok.html', 'gazoblok.html', 'brus.html', 'kombinirovannye-doma.html', 'karkas.html', 'fundament-plita.html', 'fundament-lenta.html', 'fundament-svai.html', 'mangalnye-zony.html', 'besedki.html', 'blog/zimnee-stroitelstvo.html'];
 for (const sp of STATIC_PAGES) {
   if (fs.existsSync(path.join(ROOT, sp))) urls.push(BASE + '/' + sp.replace(/\.html$/, ''));
 }

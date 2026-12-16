@@ -54,14 +54,14 @@ def minify(src):
 
 
 def main():
-    src = io.open(SRC, encoding='utf-8').read()
+    # источник правок — dev-файл; минифицированная версия пишется в style.css
+    src = io.open(DEV, encoding='utf-8').read() if os.path.exists(DEV) else io.open(SRC, encoding='utf-8').read()
 
-    # читаемый мастер-копия для будущих правок
     if not os.path.exists(DEV):
         io.open(DEV, 'w', encoding='utf-8', newline='\n').write(src)
         dev_note = 'исходник сохранён как style.dev.css'
     else:
-        dev_note = 'style.dev.css уже существует — не перезаписан'
+        dev_note = 'источник: style.dev.css'
 
     css = minify(src)
     io.open(SRC, 'w', encoding='utf-8', newline='\n').write(css)

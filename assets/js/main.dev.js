@@ -718,3 +718,30 @@
 
   renderStep();
 })();
+
+
+/* Выпадающее подменю «Проекты» */
+document.querySelectorAll('.nav__drop-btn').forEach(function (btn) {
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var li = btn.closest('.nav__drop');
+    var open = li.classList.toggle('is-open');
+    btn.setAttribute('aria-expanded', String(open));
+  });
+});
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('.nav__drop.is-open').forEach(function (li) {
+    if (!li.contains(e.target)) {
+      li.classList.remove('is-open');
+      li.querySelector('.nav__drop-btn').setAttribute('aria-expanded', 'false');
+    }
+  });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.nav__drop.is-open').forEach(function (li) {
+      li.classList.remove('is-open');
+      li.querySelector('.nav__drop-btn').setAttribute('aria-expanded', 'false');
+    });
+  }
+});

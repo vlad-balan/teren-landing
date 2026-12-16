@@ -85,7 +85,7 @@
   <link rel="preload" as="image" href="assets/img/hero-bg.webp?v=5">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
   <link rel="preload" as="image" imagesrcset="assets/img/hero-bg-mobile.webp?v=1 800w, assets/img/hero-bg.webp?v=5 1127w" imagesizes="100vw">
-  <link rel="stylesheet" href="assets/css/style.css?v=39">
+  <link rel="stylesheet" href="assets/css/style.css?v=41">
                 
   
   
@@ -350,7 +350,18 @@
      (backdrop-filter шапки иначе становился контейнером позиционирования) -->
 <nav class="nav" id="nav" aria-label="Основная навигация">
   <ul class="nav__list">
-    <li><a href="#projects">Проекты</a></li>
+    <li class="nav__drop">
+  <div class="nav__drop-row">
+    <a href="#projects">Проекты</a>
+    <button class="nav__drop-btn" type="button" aria-expanded="false" aria-label="Подменю: дома, бани, мангальные зоны, беседки"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+  </div>
+  <ul class="nav__drop-list">
+    <li><a href="/doma">Дома</a></li>
+    <li><a href="/bani">Бани</a></li>
+    <li><a href="/mangalnye-zony">Мангальные зоны</a></li>
+    <li><a href="/besedki">Беседки</a></li>
+  </ul>
+</li>
     <li><a href="#finish">Интерьер</a></li>
     <li><a href="#tech">Технологии</a></li>
     <li><a href="#stages">Этапы</a></li>
@@ -788,7 +799,7 @@
     </section>
 
     <section class="cat-group">
-      <h2 class="cat-group__title">Беседки</h2>
+      <h2 class="cat-group__title"><a href="/besedki">Беседки</a></h2>
       <div class="projects__grid">
 <article class="proj-card reveal">
         <a class="proj-card__media proj-card__media--img" href="projects/besedka-miloradovo">
@@ -1839,7 +1850,7 @@
           <li><a href="projects">Все проекты</a></li>
           <li><a href="/doma">Дома</a></li>
           <li><a href="bani">Бани</a></li>
-          <li><a href="#projects">Беседки</a></li>
+          <li><a href="/besedki">Беседки</a></li>
           <li><a href="/mangalnye-zony">Мангальные зоны</a></li>
           <li><a href="#projects">Навесы и гаражи</a></li>
           <li><a href="/fundamenty">Фундаменты</a></li>
@@ -1933,7 +1944,7 @@
   </div>
 </div>
 
-<script src="assets/js/main.js?v=10"></script>
+<script src="assets/js/main.js?v=11"></script>
 <!-- Yandex.Metrika counter -->
 <script type="text/javascript">
     (function(m,e,t,r,i,k,a){

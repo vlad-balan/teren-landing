@@ -16,9 +16,10 @@ const { minify } = require(path.join(ROOT, 'server', 'node_modules', 'terser'));
 
   for (const f of files) {
     const full = path.join(JS_DIR, f);
-    const src = fs.readFileSync(full, 'utf8');
     const dev = full.replace('.js', '.dev.js');
-    if (!fs.existsSync(dev)) fs.writeFileSync(dev, src);
+    if (!fs.existsSync(dev)) fs.writeFileSync(dev, fs.readFileSync(full, 'utf8'));
+    // источник правок — dev-файл
+    const src = fs.readFileSync(fs.existsSync(dev) ? dev : full, 'utf8');
 
     const result = await minify(src, {
       compress: { passes: 2 },
