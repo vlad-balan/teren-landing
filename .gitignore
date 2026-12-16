@@ -26,3 +26,4 @@ _live_*
 _stale*
 _*.html
 _*.txt
+.~lock.*#
