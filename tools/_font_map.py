@@ -12,8 +12,16 @@ for m in re.finditer(r'@font-face \{([^}]*)\}', css):
     u = re.search(r'url\(([^)]+)\)', b)
     ur = re.search(r'unicode-range:\s*([^;]+)', b)
     if fam and u:
-        iscyr = bool(ur) and ('Cyrillic' in ur.group(1) or '0460' in ur.group(1))
-        out.append((fam.group(1), w.group(1) if w else '?', 'cyr' if iscyr else 'lat', u.group(1)))
+        # U+0400–045F — базовая кириллица (А–я); U+0460–052F — «кириллица расширенная»,
+        # её символов на сайте нет, поэтому такие файлы для прелоада не годятся.
+        rng = ur.group(1) if ur else ''
+        if '0400-045F' in rng:
+            subset = 'cyr'
+        elif '0460' in rng:
+            subset = 'cyr-ext'
+        else:
+            subset = 'lat'
+        out.append((fam.group(1), w.group(1) if w else '?', subset, u.group(1)))
 
 uniq = sorted(set(out))
 print('уникальных файлов шрифтов:', len(uniq))
