@@ -18,6 +18,23 @@ const byId = Object.fromEntries(DATA.map(p => [p.id, p]));
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/* Карточки каталога: ширина обложки по CSS-сетке (3/2/1 колонки) и уменьшенные копии
+   cover-480.webp / cover-800.webp из tools/gen-cover-variants.py. Исходный cover.webp
+   перечисляется тоже: браузер не подставит src сам, и самые плотные экраны остались бы
+   на копии 800 px. */
+const CARD_SIZES = '(max-width: 640px) calc(100vw - 32px), (max-width: 980px) calc((100vw - 70px) / 2), (max-width: 1220px) calc((100vw - 92px) / 3), 376px';
+const webpWidth = (file) => {
+  const b = fs.readFileSync(path.join(ROOT, file));
+  const fmt = b.toString('ascii', 12, 16);
+  if (fmt === 'VP8 ') return b.readUInt16LE(26) & 0x3fff;
+  if (fmt === 'VP8L') return 1 + (b.readUInt32LE(21) & 0x3fff);
+  return 1 + (b[24] | (b[25] << 8) | (b[26] << 16));
+};
+const cardSrcset = (cover) => {
+  const base = cover.replace(/\.webp$/, '');
+  return `${base}-480.webp 480w, ${base}-800.webp 800w, ${cover} ${webpWidth(cover)}w`;
+};
+
 function card(p) {
   const area = (p.facts || []).find(f => /площад/i.test(f.label));
   const price = p.price
@@ -25,7 +42,7 @@ function card(p) {
     : '';
   return `<article class="proj-card reveal">
         <a class="proj-card__media proj-card__media--img" href="projects/${p.id}">
-          <img src="${p.cover}" alt="${esc(p.shortTitle)}" loading="lazy">
+          <img src="${p.cover}" srcset="${cardSrcset(p.cover)}" sizes="${CARD_SIZES}" alt="${esc(p.shortTitle)}" loading="lazy">
         </a>
         <div class="proj-card__body">
           <div class="proj-card__tags">${(p.tags || []).slice(0, 2).map(t => `<span>${esc(t)}</span>`).join('')}</div>

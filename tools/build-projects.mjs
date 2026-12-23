@@ -41,6 +41,23 @@ let tpl = fs.readFileSync(tplPath, 'utf8');
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+
+/* Карточки каталога: ширина обложки по CSS-сетке (3/2/1 колонки) и уменьшенные копии
+   cover-480.webp / cover-800.webp из tools/gen-cover-variants.py. Исходный cover.webp
+   перечисляется тоже: браузер не подставит src сам, и самые плотные экраны остались бы
+   на копии 800 px. */
+const CARD_SIZES = '(max-width: 640px) calc(100vw - 32px), (max-width: 980px) calc((100vw - 70px) / 2), (max-width: 1220px) calc((100vw - 92px) / 3), 376px';
+function webpWidth(file) {
+  const b = fs.readFileSync(path.join(ROOT, file));
+  const fmt = b.toString('ascii', 12, 16);
+  if (fmt === 'VP8 ') return b.readUInt16LE(26) & 0x3fff;
+  if (fmt === 'VP8L') return 1 + (b.readUInt32LE(21) & 0x3fff);
+  return 1 + (b[24] | (b[25] << 8) | (b[26] << 16));
+}
+function cardSrcset(cover, prefix = '') {
+  const base = cover.replace(/\.webp$/, '');
+  return `${prefix}${base}-480.webp 480w, ${prefix}${base}-800.webp 800w, ${prefix}${cover} ${webpWidth(cover)}w`;
+}
 function sheetUrl(p, n) {
   /* отдельные PDF на листы — прямая ссылка; единый PDF — якорь на страницу */
   if (p.pdfMode === 'single') return '/' + encodeURI(p.pdfFull) + '#page=' + n;
@@ -99,7 +116,7 @@ for (const p of DATA) {
     <div class="projects__grid">
 ${rel.map((o) => `      <article class="proj-card reveal">
         <a class="proj-card__media proj-card__media--img" href="${o.id}">
-          <img src="/${o.cover}" alt="${esc(o.shortTitle)}" loading="lazy">
+          <img src="/${o.cover}" srcset="${cardSrcset(o.cover, '/')}" sizes="${CARD_SIZES}" alt="${esc(o.shortTitle)}" loading="lazy">
         </a>
         <div class="proj-card__body">
           <div class="proj-card__tags">${(o.tags || []).slice(0, 2).map((t) => `<span>${esc(t)}</span>`).join('')}</div>
@@ -316,6 +333,8 @@ document.addEventListener('click', function (e) {
   page = page.replace(/(href)="\/index\.html(#[^"]*)?"/g, '$1="../$2"');
   page = page.replace(/(href)="\/projects\.html"/g, '$1="../projects"');
   page = page.replace(/(href|src)="\//g, '$1="../');
+  /* в srcset адресов несколько — префикс ../ нужен каждому */
+  page = page.replace(/srcset="([^"]*)"/g, (m, list) => 'srcset="' + list.split(', ').map((u) => u.replace(/^\//, '../')).join(', ') + '"');
 
   fs.writeFileSync(path.join(ROOT, 'projects', `${p.id}.html`), page, 'utf8');
   urls.push(canonical);

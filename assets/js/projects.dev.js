@@ -10,6 +10,25 @@
     return encodeURI(p.pdfBase + p.pdfPattern.replace('{n}', n));
   }
 
+  /* Карточки каталога показывают обложку шириной до ~380 CSS-пикселей, поэтому браузеру
+     даются уменьшенные копии cover-480.webp / cover-800.webp (tools/gen-cover-variants.py).
+     Ширину исходного cover.webp здесь узнать неоткуда, а без неё не перечислить его в srcset —
+     когда карточке нужно больше 800 пикселей, отдаём исходный файл напрямую. */
+  var CARD_SIZES = '(max-width: 640px) calc(100vw - 32px), (max-width: 980px) calc((100vw - 70px) / 2), (max-width: 1220px) calc((100vw - 92px) / 3), 376px';
+
+  function cardSrcset(cover) {
+    var base = cover.replace(/\.webp$/, '');
+    return base + '-480.webp 480w, ' + base + '-800.webp 800w';
+  }
+
+  /* ширина карточки по той же сетке, что описана в CARD_SIZES */
+  function cardWidth() {
+    var vw = document.documentElement.clientWidth;
+    if (vw <= 640) return vw - 32;
+    if (vw <= 980) return (vw - 70) / 2;
+    return (Math.min(vw, 1220) - 92) / 3;
+  }
+
   /* ---------- Каталог: группы по типам (дома, бани, беседки, гаражи, навесы).
      Пустые категории не выводятся. ---------- */
   var catalogRoot = document.getElementById('projects-catalog');
@@ -22,12 +41,14 @@
       if (order.indexOf(p.type) < 0) order.push(p.type);
     });
 
+    var fullCover = cardWidth() * (window.devicePixelRatio || 1) > 800;
+
     function card(p) {
       var tags = p.tags.map(function (t) { return '<span>' + t + '</span>'; }).join('');
       return (
         '<article class="proj-card reveal is-visible">' +
         '<a class="proj-card__media proj-card__media--img" href="projects/' + p.id + '">' +
-        '<img src="' + p.cover + '" alt="' + p.shortTitle + '" loading="lazy"></a>' +
+        '<img src="' + p.cover + '"' + (fullCover ? '' : ' srcset="' + cardSrcset(p.cover) + '" sizes="' + CARD_SIZES + '"') + ' alt="' + p.shortTitle + '" loading="lazy"></a>' +
         '<div class="proj-card__body">' +
         '<div class="proj-card__tags">' + tags + '</div>' +
         '<h3>' + p.shortTitle + '</h3>' +
