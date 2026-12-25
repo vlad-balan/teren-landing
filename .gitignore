@@ -27,3 +27,10 @@ _stale*
 _*.html
 _*.txt
 .~lock.*#
+
+__pycache__/
+
+# парсер позиций: профиль браузера (куки!) и результаты — вне git
+tools/serp-parser/profile-yandex/
+tools/serp-parser/profile-chrome/
+tools/serp-parser/results/
