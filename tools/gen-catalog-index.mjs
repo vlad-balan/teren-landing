@@ -25,7 +25,7 @@ function meta(p) {
   const parts = [];
   const area = (p.facts || []).find(f => /площад/i.test(f.label));
   if (area) parts.push(area.value.replace(/\s+/g, ' ').trim());
-  if (p.price) parts.push(`${p.price} — ${p.priceLabel || 'под ключ'}`);
+  if (p.price) parts.push(`${p.price} — ${(p.priceLabel || 'под ключ').toLowerCase()}`);
   return parts.join(' · ');
 }
 

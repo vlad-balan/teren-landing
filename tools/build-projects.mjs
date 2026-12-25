@@ -48,11 +48,23 @@ function esc(s) {
    на копии 800 px. */
 const CARD_SIZES = '(max-width: 640px) calc(100vw - 32px), (max-width: 980px) calc((100vw - 70px) / 2), (max-width: 1220px) calc((100vw - 92px) / 3), 376px';
 function webpWidth(file) {
+  return webpSize(file).w;
+}
+/* размеры из заголовка WebP (VP8 / VP8L / VP8X): width/height у img резервируют
+   место под картинку до её загрузки — без них блок прыгает (CLS) */
+function webpSize(file) {
   const b = fs.readFileSync(path.join(ROOT, file));
   const fmt = b.toString('ascii', 12, 16);
-  if (fmt === 'VP8 ') return b.readUInt16LE(26) & 0x3fff;
-  if (fmt === 'VP8L') return 1 + (b.readUInt32LE(21) & 0x3fff);
-  return 1 + (b[24] | (b[25] << 8) | (b[26] << 16));
+  if (fmt === 'VP8 ') return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+  if (fmt === 'VP8L') { const v = b.readUInt32LE(21); return { w: 1 + (v & 0x3fff), h: 1 + ((v >>> 14) & 0x3fff) }; }
+  return {
+    w: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)),
+    h: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)),
+  };
+}
+function imgDims(file) {
+  const s = webpSize(file);
+  return ` width="${s.w}" height="${s.h}"`;
 }
 function cardSrcset(cover, prefix = '') {
   const base = cover.replace(/\.webp$/, '');
@@ -116,7 +128,7 @@ for (const p of DATA) {
     <div class="projects__grid">
 ${rel.map((o) => `      <article class="proj-card reveal">
         <a class="proj-card__media proj-card__media--img" href="${o.id}">
-          <img src="/${o.cover}" srcset="${cardSrcset(o.cover, '/')}" sizes="${CARD_SIZES}" alt="${esc(o.shortTitle)}" loading="lazy">
+          <img src="/${o.cover}" srcset="${cardSrcset(o.cover, '/')}" sizes="${CARD_SIZES}"${imgDims(o.cover)} alt="${esc(o.shortTitle)}" loading="lazy">
         </a>
         <div class="proj-card__body">
           <div class="proj-card__tags">${(o.tags || []).slice(0, 2).map((t) => `<span>${esc(t)}</span>`).join('')}</div>
@@ -131,6 +143,10 @@ ${rel.map((o) => `      <article class="proj-card reveal">
   </div>
 </section>
 ` : '';
+
+  /* состав цены: после «Отдельно просчитываются:» идёт то, что в сумму не входит */
+  let [incl, excl] = String(p.priceIncludes || '').replace(/\.+\s*$/, '').split('. Отдельно просчитываются: ');
+  excl = excl ? excl.replace(/\.+\s*$/, '') : '';
 
   const main = `
 <main>
@@ -151,7 +167,7 @@ ${rel.map((o) => `      <article class="proj-card reveal">
   <div class="container">
     <div class="pd-hero">
       <div class="pd-cover">
-        <img src="/${p.cover}" alt="${esc(p.title)} — визуализация">
+        <img src="/${p.cover}"${imgDims(p.cover)} alt="${esc(p.title)} — визуализация">
       </div>
       <div class="pd-info">
         <div class="pd-tags">${p.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>
@@ -175,7 +191,7 @@ ${rel.map((o) => `      <article class="proj-card reveal">
     <div class="pgal">
       ${p.gallery.map((g) => `
       <a class="pgal__item" href="/${g.src}">
-        <img src="/${g.src}" alt="${esc(p.shortTitle)} — ${esc(g.caption)}" loading="lazy">
+        <img src="/${g.src}"${imgDims(g.src)} alt="${esc(p.shortTitle)} — ${esc(g.caption)}" loading="lazy">
         <span class="pgal__cap"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg>${esc(g.caption)}</span>
       </a>`).join('')}
     </div>
@@ -192,7 +208,8 @@ ${relatedBlock}
       <span>${p.priceLabel || 'Строительство по этому проекту'}</span>
       <b>${esc(p.price)}</b>
     </div>
-    <p class="pd-price-note">В расчёте учтены: ${esc(p.priceIncludes)}.</p>` : ''}
+    <p class="pd-price-note">В расчёте учтены: ${esc(incl)}.</p>${excl ? `
+    <p class="pd-price-note pd-price-note--excl"><b>Отдельно просчитываются:</b> ${esc(excl)}.</p>` : ''}` : ''}
     <button class="btn btn--yellow" type="button" style="margin-top: 26px;" data-modal="modal-callback" data-subject="${esc(p.title)}">Получить расчет по проекту</button>
   </div>
 </section>
@@ -224,7 +241,8 @@ document.addEventListener('click', function (e) {
 </script>
 `;
 
-  const desc = p.description.slice(0, 155).trim() + '…';
+  /* seoDescription — вручную написанный сниппет (до 160 символов); без него — обрезка описания */
+  const desc = p.seoDescription || p.description.slice(0, 155).trim() + '…';
   const canonical = `${BASE}/projects/${p.id}`;
 
   /* Ключевые слова: название, тип, теги, габариты + общие фразы (10–20 шт.) */
@@ -266,7 +284,7 @@ document.addEventListener('click', function (e) {
     "name": "Династия Дерева",
     "description": "Строительство домов, бань, беседок, мангальных зон, навесов и гаражей под ключ в Москве и Московской области.",
     "url": "${BASE}/",
-    "telephone": "+7 (999) 888-75-70",
+    "telephone": "+7 (901) 530-58-32",
     "email": "Dinastiadereva@gmail.com",
     "priceRange": "₽₽₽",
     "areaServed": "Москва и Московская область"
@@ -277,6 +295,10 @@ document.addEventListener('click', function (e) {
   <meta property="og:type" content="website">
   <meta property="og:url" content="${canonical}">
   <meta property="og:image" content="${BASE}/${p.cover}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${esc(p.title)} — проект с документацией">
+  <meta name="twitter:description" content="${esc(desc)}">
+  <meta name="twitter:image" content="${BASE}/${p.cover}">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -317,6 +339,8 @@ document.addEventListener('click', function (e) {
   page = page.replace(/<link rel="canonical" href="[^"]*">(\r?\n)?/, '');
   page = page.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\n?/g, '');
   page = page.replace(/<!-- (FAQPage|LocalBusiness) \(автогенерация\) -->\n?/g, '');
+  /* OG и Twitter из каталога описывают /projects — у страницы проекта свои (seoHead) */
+  page = page.replace(/<meta (?:property="og:[^"]*"|name="twitter:[^"]*") content="[^"]*">(\r?\n)?/g, '');
   page = page.replace('</head>', seoHead + '\n</head>');
   /* статику рендерит сборка — клиентские рендереры не нужны
      (регулярка терпит версию кэша вида ?v=N) */
