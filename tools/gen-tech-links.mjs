@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { writeIfChanged } from './_write.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -23,13 +24,20 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
    перечисляется тоже: браузер не подставит src сам, и самые плотные экраны остались бы
    на копии 800 px. */
 const CARD_SIZES = '(max-width: 640px) calc(100vw - 32px), (max-width: 980px) calc((100vw - 70px) / 2), (max-width: 1220px) calc((100vw - 92px) / 3), 376px';
-const webpWidth = (file) => {
+const webpWidth = (file) => webpSize(file).w;
+/* размеры из заголовка WebP (VP8 / VP8L / VP8X): width/height у img резервируют
+   место под картинку до её загрузки — без них блок прыгает (CLS) */
+function webpSize(file) {
   const b = fs.readFileSync(path.join(ROOT, file));
   const fmt = b.toString('ascii', 12, 16);
-  if (fmt === 'VP8 ') return b.readUInt16LE(26) & 0x3fff;
-  if (fmt === 'VP8L') return 1 + (b.readUInt32LE(21) & 0x3fff);
-  return 1 + (b[24] | (b[25] << 8) | (b[26] << 16));
-};
+  if (fmt === 'VP8 ') return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+  if (fmt === 'VP8L') { const v = b.readUInt32LE(21); return { w: 1 + (v & 0x3fff), h: 1 + ((v >>> 14) & 0x3fff) }; }
+  return {
+    w: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)),
+    h: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)),
+  };
+}
+const imgDims = (file) => { const s = webpSize(file); return ` width="${s.w}" height="${s.h}"`; };
 const cardSrcset = (cover) => {
   const base = cover.replace(/\.webp$/, '');
   return `${base}-480.webp 480w, ${base}-800.webp 800w, ${cover} ${webpWidth(cover)}w`;
@@ -42,7 +50,7 @@ function card(p) {
     : '';
   return `<article class="proj-card reveal">
         <a class="proj-card__media proj-card__media--img" href="projects/${p.id}">
-          <img src="${p.cover}" srcset="${cardSrcset(p.cover)}" sizes="${CARD_SIZES}" alt="${esc(p.shortTitle)}" loading="lazy">
+          <img src="${p.cover}" srcset="${cardSrcset(p.cover)}" sizes="${CARD_SIZES}"${imgDims(p.cover)} alt="${esc(p.shortTitle)}" loading="lazy">
         </a>
         <div class="proj-card__body">
           <div class="proj-card__tags">${(p.tags || []).slice(0, 2).map(t => `<span>${esc(t)}</span>`).join('')}</div>
@@ -59,7 +67,25 @@ function card(p) {
       </article>`;
 }
 
-function projectsSection({ eyebrow, title, lead, ids }) {
+/* сравнительная таблица над карточками (мангальные зоны): название, оснащение —
+   теги без типа постройки, цена; строки по возрастанию цены */
+function priceTable(items) {
+  const rows = items.filter(p => p.price)
+    .sort((a, b) => Number(a.price.replace(/\D/g, '')) - Number(b.price.replace(/\D/g, '')));
+  if (!rows.length) return '';
+  return `
+    <div class="seo-table-wrap"><table class="seo-table">
+      <thead>
+        <tr><th>Мангальная зона</th><th>Оснащение</th><th>Цена под ключ</th><th></th></tr>
+      </thead>
+      <tbody>
+${rows.map(p => `      <tr><td>${esc(p.shortTitle)}</td><td>${(p.tags || []).filter(t => t !== p.type).map(esc).join(', ')}</td><td><b>${esc(p.price)}</b></td><td><a href="/projects/${p.id}">смотреть</a></td></tr>`).join('\n')}
+      </tbody>
+    </table></div>
+    <p style="font-size: 13.5px; color: var(--muted); margin-top: 10px;">Полный состав каждого комплекса — печь, дымоход, столешницы, электрика — смотрите на странице проекта.</p>`;
+}
+
+function projectsSection({ eyebrow, title, lead, ids, table }) {
   const items = ids.map(id => byId[id]).filter(Boolean);
   if (!items.length) return '';
   return `
@@ -70,7 +96,7 @@ function projectsSection({ eyebrow, title, lead, ids }) {
       <p class="section__eyebrow">${eyebrow}</p>
       <h2 class="section__title">${title}</h2>
       ${lead ? `<p class="section__lead">${lead}</p>` : ''}
-    </header>
+    </header>${table ? priceTable(items) : ''}
     <div class="projects__grid">
 ${items.map(card).join('\n')}
     </div>
@@ -115,9 +141,10 @@ const PAGES = {
     ids: ['stupino', 'pribrejniy', 'dom-keramoblok', 'banya-7x7', 'tarychevo', 'vait-village'],
   },
   'mangalnye-zony.html': {
-    eyebrow: 'Готовые проекты', title: 'Барбекю-комплексы с документацией',
+    eyebrow: 'Готовые проекты', title: 'Мангальные зоны и барбекю-комплексы: документация',
     lead: 'Девять реализованных комплексов — от угловой беседки до павильона летней кухни с панорамной топкой.',
     ids: BARBEKU,
+    table: true,
   },
 };
 
@@ -149,13 +176,14 @@ function insert(file, blockHtml) {
   const fp = path.join(ROOT, file);
   let html = fs.readFileSync(fp, 'utf8');
   /* идемпотентность: убираем прошлую автогенерацию (любой из блоков);
-     \r? — файлы могут быть сохранены редактором с CRLF */
-  html = html.replace(/\r?\n?<!-- =+ [^\n\r]*(АВТОГЕНЕРАЦИЯ|автогенерация)[^\n\r]*=+ -->\r?\n?<section[\s\S]*?<\/section>\r?\n?/g, '');
-  if (!blockHtml) { fs.writeFileSync(fp, html, 'utf8'); return; }
+     \r? — файлы могут быть сохранены редактором с CRLF.
+     Комментарий-маркер не обязателен: при пересборке страницы его могли
+     удалить, блок опознаём и по классу секции — иначе вставится второй */
+  html = html.replace(/\r?\n?(?:<!-- =+ [^\n\r]*(АВТОГЕНЕРАЦИЯ|автогенерация)[^\n\r]*=+ -->\r?\n?)?<section class="section(?: section--sand)? tech-projects">[\s\S]*?<\/section>\r?\n?/g, '');
+  if (!blockHtml) { writeIfChanged(fp, html); return; }
   if (!html.includes('</main>')) { console.error('НЕТ </main>: ' + file); process.exitCode = 1; return; }
   html = html.replace('</main>', blockHtml + '\n</main>');
-  fs.writeFileSync(fp, html, 'utf8');
-  console.log('• ' + file);
+  if (writeIfChanged(fp, html)) console.log('• ' + file);
 }
 
 for (const [file, cfg] of Object.entries(PAGES)) {

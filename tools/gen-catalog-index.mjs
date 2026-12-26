@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { writeIfChanged } from './_write.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -56,10 +57,12 @@ ${links}
 const file = path.join(ROOT, 'projects.html');
 let html = fs.readFileSync(file, 'utf8');
 if (!html.includes('</main>')) { console.error('</main> не найден'); process.exit(1); }
-/* убираем прошлый блок, если скрипт запускают повторно */
-html = html.replace(/<!-- =+ ПОЛНЫЙ СПИСОК ПРОЕКТОВ[\s\S]*?<\/section>\n\n/, '');
+/* убираем прошлый блок, если скрипт запускают повторно. Комментарий-маркер
+   не обязателен: при пересборке страницы его могли удалить, поэтому опираемся
+   на саму секцию — иначе блок вставится второй раз */
+html = html.replace(/\r?\n?(?:<!-- =+ ПОЛНЫЙ СПИСОК ПРОЕКТОВ[^\n\r]*=+ -->\r?\n?)?<section class="section catalog-index"[^>]*>[\s\S]*?<\/section>(?:\r?\n)*/g, '');
 /* блок в самом конце страницы — последняя секция перед </main> */
 html = html.replace('</main>', block + '</main>');
 html = html.replace('</main></main>', '</main>');
-fs.writeFileSync(file, html, 'utf8');
-console.log('Готово: статический индекс из ' + DATA.length + ' проектов вставлен в конец projects.html');
+if (writeIfChanged(file, html)) console.log('Готово: статический индекс из ' + DATA.length + ' проектов вставлен в конец projects.html');
+else console.log('Без изменений: статический индекс в projects.html актуален (' + DATA.length + ' проектов)');

@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { writeIfChanged } from './_write.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -84,6 +85,7 @@ function fullUrl(p) {
 
 fs.mkdirSync(path.join(ROOT, 'projects'), { recursive: true });
 const urls = [BASE + '/', BASE + '/projects'];
+let changed = 0; /* сколько файлов реально записано */
 
 /* Перелинковка: технология и фундамент проекта по тегам и фактам */
 const TECH_MATCH = [
@@ -360,9 +362,11 @@ document.addEventListener('click', function (e) {
   /* в srcset адресов несколько — префикс ../ нужен каждому */
   page = page.replace(/srcset="([^"]*)"/g, (m, list) => 'srcset="' + list.split(', ').map((u) => u.replace(/^\//, '../')).join(', ') + '"');
 
-  fs.writeFileSync(path.join(ROOT, 'projects', `${p.id}.html`), page, 'utf8');
+  if (writeIfChanged(path.join(ROOT, 'projects', `${p.id}.html`), page)) {
+    changed++;
+    console.log('• projects/' + p.id + '.html');
+  }
   urls.push(canonical);
-  console.log('• projects/' + p.id + '.html');
 }
 
 /* ---------- статические страницы (технологии и пр.) ---------- */
@@ -388,8 +392,10 @@ const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 ${urls.slice(2).map((u) => `  <url><loc>${u}</loc><lastmod>${today}</lastmod><priority>0.9</priority></url>`).join('\n')}
 </urlset>
 `;
-fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), sitemap, 'utf8');
-console.log('• sitemap.xml (' + urls.length + ' URL)');
+if (writeIfChanged(path.join(ROOT, 'sitemap.xml'), sitemap)) {
+  changed++;
+  console.log('• sitemap.xml (' + urls.length + ' URL)');
+}
 
 /* ---------- robots.txt ---------- */
 /* ИИ-краулеры явно разрешены: контент сайта может использоваться
@@ -423,6 +429,8 @@ Allow: /
 
 Sitemap: ${BASE}/sitemap.xml
 `;
-fs.writeFileSync(path.join(ROOT, 'robots.txt'), robots, 'utf8');
-console.log('• robots.txt');
-console.log('Готово. База: ' + BASE);
+if (writeIfChanged(path.join(ROOT, 'robots.txt'), robots)) {
+  changed++;
+  console.log('• robots.txt');
+}
+console.log('Готово. База: ' + BASE + '. Обновлено файлов: ' + changed + '.');

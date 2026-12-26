@@ -9,36 +9,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeIfChanged } from './_write.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
-const LOCAL_BUSINESS = `{
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    "@id": "https://derevo-777.ru/#org",
-    "name": "Династия Дерева",
-    "description": "Строительство домов, бань, беседок, мангальных зон, навесов и гаражей под ключ в Москве и Московской области.",
-    "url": "https://derevo-777.ru/",
-    "logo": "https://derevo-777.ru/assets/img/og-cover.jpg",
-    "image": "https://derevo-777.ru/assets/img/og-cover.jpg",
-    "telephone": "+7 (999) 888-75-70",
-    "email": "Dinastiadereva@gmail.com",
-    "priceRange": "₽₽₽",
-    "address": {
-      "@type": "PostalAddress",
-      "addressLocality": "Москва",
-      "streetAddress": "17-й проезд Марьиной Рощи, д. 4, к. 1, этаж 6, офис 19",
-      "addressCountry": "RU"
-    },
-    "areaServed": "Москва и Московская область",
-    "openingHoursSpecification": {
-      "@type": "OpeningHoursSpecification",
-      "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
-      "opens": "09:00",
-      "closes": "21:00"
-    }
-  }`;
+/* эталон LocalBusiness — блок с главной: берём его из index.html, чтобы телефон,
+   часы и адрес не править в двух местах (в рукописной копии здесь они устарели) */
+const refMatch = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+  .match(/<script type="application\/ld\+json">\s*(\{[^<]*"@type": "LocalBusiness"[^<]*\})\s*<\/script>/);
+if (!refMatch) {
+  console.error('В index.html не найден блок LocalBusiness — эталон для остальных страниц');
+  process.exit(1);
+}
+const LOCAL_BUSINESS = refMatch[1].replace(/\r\n/g, '\n').trim();
 
 const ENTITIES = { '&nbsp;': ' ', '&amp;': '&', '&laquo;': '«', '&raquo;': '»', '&mdash;': '—', '&ndash;': '–', '&times;': '×', '&deg;': '°', '&nbsp': ' ' };
 const decode = (s) => s.replace(/&[a-z]+;?/gi, (e) => ENTITIES[e] ?? e);
@@ -98,8 +82,7 @@ for (const file of fs.readdirSync(ROOT).filter(f => f.endsWith('.html') && !SKIP
     stats.lb++;
   }
 
-  if (html !== orig) {
-    fs.writeFileSync(fp, html, 'utf8');
+  if (writeIfChanged(fp, html)) {
     console.log(`• ${file}: FAQPage${items.length ? ' (' + items.length + ' вопросов)' : ' —'}${html.includes('"LocalBusiness"') && !orig.includes('"LocalBusiness"') ? ' +LocalBusiness' : ''}`);
   } else {
     console.log(`• ${file}: без изменений`);

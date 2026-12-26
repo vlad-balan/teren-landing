@@ -53,6 +53,8 @@ for p in pages:
     html = read_text(p)
     for m in HREF_RE.finditer(html):
         href = m.group(1).strip()
+        if '${' in href:
+            continue  # шаблонная строка в инлайн-скрипте (admin.html), не ссылка
         r = resolve(p, href)
         if r is None:
             continue
@@ -63,8 +65,8 @@ for p in pages:
             continue
         _, target, frag = r
         outlinks[p].add(target)
-        if target == '' :
-            # ссылка на корень
+        if target in ('', '.') :
+            # ссылка на корень: "/", "../" — ведёт на главную
             target = 'index.html'
         # существование файла: .html, без расширения (clean URL),
         # папка -> папка/index.html (разделы вида /blog)
@@ -147,4 +149,4 @@ print('  НЕДОСТИЖИМЫ от главной (%d): %s' % (len(unreached),
 print('\n=== ВХОДЯЩИЕ ССЫЛКИ (топ-30 по числу) ===')
 for t, srcs in sorted(inlinks.items(), key=lambda kv: -len(kv[1]))[:30]:
     print('  %3d <- %s' % (len(srcs), t))
-print('\n=== ФОРМАТЫ ВНУТРЕННИХ ССЫЛОК ===  html=%(html)d  clean=%(clean)d' % dict(fmt))
+print('\n=== ФОРМАТЫ ВНУТРЕННИХ ССЫЛОК ===  html=%d  clean=%d' % (fmt['html'], fmt['clean']))
