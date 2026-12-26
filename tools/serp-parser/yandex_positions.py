@@ -87,6 +87,18 @@ def wait_cdp(port, timeout=25):
     return False
 
 
+def load_playwright():
+    """Зависимость проверяем ДО запуска браузера: иначе без playwright окно браузера
+    откроется и останется висеть, а ошибка пролетит в закрывшейся консоли."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        sys.exit('Модуль playwright не установлен для этого Python:\n  %s\n'
+                 'Установи его в командной строке:\n  "%s" -m pip install playwright'
+                 % (sys.executable, sys.executable))
+    return sync_playwright
+
+
 def launch_browser(exe):
     """Открываем Яндекс-Браузер с отдельным профилем и портом отладки.
     Отдельный профиль: не трогаем твой основной, куки для входа в Яндекс
@@ -364,6 +376,7 @@ def main():
     print('Сайт: %s | поисковик: Яндекс | глубина: топ-%d | запросов: %d' %
           (site_domain, args.depth, len(queries)))
 
+    sync_playwright = load_playwright()
     exe = find_browser(args.browser_exe)
     print('Открываю Яндекс-Браузер…')
     proc = launch_browser(exe)
@@ -379,7 +392,6 @@ def main():
         except EOFError:
             return False
 
-    from playwright.sync_api import sync_playwright
     rows = []
     try:
         pw = sync_playwright().start()
@@ -433,5 +445,30 @@ def main():
     print('Сохранено: %s' % out)
 
 
+def run():
+    """Запуск с паузой перед выходом: при двойном клике по файлу окно консоли
+    закрывается вместе с программой — итоги или текст ошибки не успеть прочитать."""
+    try:
+        main()
+        code = 0
+    except SystemExit as e:
+        code = e.code
+        if isinstance(code, str):
+            print(code, file=sys.stderr)
+            code = 1
+        elif code is None:
+            code = 0
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        code = 1
+    if sys.stdin.isatty():
+        try:
+            input('\nНажми Enter, чтобы закрыть окно…')
+        except EOFError:
+            pass
+    sys.exit(code)
+
+
 if __name__ == '__main__':
-    main()
+    run()
